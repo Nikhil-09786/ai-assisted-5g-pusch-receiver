@@ -147,7 +147,7 @@ class PUSCHLink:
         base_config = self.pusch_configs[0]
         return ebnodb2no(
             ebno_db,
-            base_config.tb.num_bits_per_symbol,
+            int(base_config.tb.num_bits_per_symbol),
             base_config.tb.target_coderate,
             self.transmitter.resource_grid,
         )
@@ -198,3 +198,4 @@ class PUSCHLink:
             return_tb_crc_status=True,
             device=self.device,
         )
+
