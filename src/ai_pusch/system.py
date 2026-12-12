@@ -148,7 +148,7 @@ class PUSCHLink:
         return ebnodb2no(
             ebno_db,
             int(base_config.tb.num_bits_per_symbol),
-            base_config.tb.target_coderate,
+            float(base_config.tb.target_coderate.item()),
             self.transmitter.resource_grid,
         )
 
