@@ -23,18 +23,29 @@ The 5G NR PUSCH implementation uses the PHY subset supported by Sionna. It is a 
 
 The easiest route is Google Colab. Open `notebooks/project_walkthrough.ipynb` with Colab after this repository is public, then run the cells from top to bottom. The notebook installs the pinned dependencies, clones this repository into the runtime, trains the CNN, and runs the evaluation sweep.
 
-For a local Linux setup, use Python 3.11 or newer and PyTorch 2.9 or newer, then:
+For a local Linux setup, use Python 3.11 or newer. Install a PyTorch build that matches your machine first (CPU or CUDA), then install this package:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
+python -m pip install torch
 python -m pip install -e .
 python -m ai_pusch.train --steps 300 --batch-size 16
 python -m ai_pusch.evaluate --checkpoint artifacts/channel_refiner.pt
 ```
 
-Install a PyTorch build that matches your machine using the [official PyTorch selector](https://pytorch.org/get-started/locally/). The first run can take several minutes. Use smaller step counts to check the setup; use the full settings for reportable results.
+Install a PyTorch build that matches your machine using the [official PyTorch selector](https://pytorch.org/get-started/locally/). On Colab, the notebook clones the `codex/eval-inference-mode` working branch, installs the package, trains, and evaluates. The first run can take several minutes. Use smaller step counts to check the setup; use the full settings for reportable results.
+
+## Reproducibility
+
+- Training seed: `2026`; evaluation seed: `2718`.
+- Default training: 300 steps with batch size 16 and user speeds from 0–8 m/s.
+- Default evaluation: 60 batches × batch size 8 × 2 users = 960 transport blocks per receiver at each Eb/N0 point. The test speed range is 8–18 m/s.
+- The simulator ground-truth channel is used as the training target and for evaluation NMSE only. Receiver inference uses pilot-based LS estimates and error variance.
+- Keep the generated `metrics.csv`, `run_metadata.json`, and plots with any result summary. They are ignored by Git by default; attach them when sharing a measured result.
+
+These settings define a small link-level study, not a statistically exhaustive reliability qualification. At 960 blocks per point, report the denominator and avoid strong claims about very low BLER.
 
 ## Results and claims
 
