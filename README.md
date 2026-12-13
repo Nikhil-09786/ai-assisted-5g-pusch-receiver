@@ -43,7 +43,7 @@ Install a PyTorch build that matches your machine using the [official PyTorch se
 - Default training: 300 steps with batch size 16 and user speeds from 0–8 m/s.
 - Default evaluation: 60 batches × batch size 8 × 2 users = 960 transport blocks per receiver at each Eb/N0 point. The test speed range is 8–18 m/s.
 - The simulator ground-truth channel is used as the training target and for evaluation NMSE only. Receiver inference uses pilot-based LS estimates and error variance.
-- Keep the generated `metrics.csv`, `run_metadata.json`, and plots with any result summary. They are ignored by Git by default; attach them when sharing a measured result.
+- The successful run's `results/metrics.csv` and `results/run_metadata.json` are committed on this branch. The plotted figures are in the linked Actions artifact.
 
 These settings define a small link-level study, not a statistically exhaustive reliability qualification. At 960 blocks per point, report the denominator and 95% Wilson interval; avoid strong claims about very low BLER.
 
@@ -61,7 +61,7 @@ At this point, the CNN receiver's observed BLER was 6.77 percentage points lower
 
 The CNN estimator took 13.18 ms p50 and 14.94 ms p95 per one-slot batch on CPU. This times the LS estimator plus CNN refiner only; it excludes LMMSE detection and LDPC decoding. The perfect-CSI receiver is an ideal reference, not a deployable method. At 960 blocks per point, zero observed errors still has a nonzero confidence bound.
 
-Download the complete `metrics.csv`, `run_metadata.json`, and plots from the [successful GitHub Actions run](https://github.com/Nikhil-09786/ai-assisted-5g-pusch-receiver/actions/runs/49125417779). The run artifact is retained for 30 days. Quote the scope, denominator, device, and estimator-only latency method alongside these numbers.
+The tracked [metrics CSV](results/metrics.csv) and [run metadata](results/run_metadata.json) preserve all five operating points. Download the plots from the [successful GitHub Actions run](https://github.com/Nikhil-09786/ai-assisted-5g-pusch-receiver/actions/runs/49125417779); its artifact is retained for 30 days. Quote the scope, denominator, device, and estimator-only latency method alongside these numbers.
 
 ## Project structure
 
