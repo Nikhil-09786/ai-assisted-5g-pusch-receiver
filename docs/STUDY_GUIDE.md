@@ -103,7 +103,7 @@ State the tested Eb/N0, held-out speed range, number of transport blocks per poi
 
 “I built a Sionna 5G NR PUSCH link-level experiment with two uplink users. I kept the conventional LMMSE detector and LDPC decoder fixed, then tested whether a residual CNN could refine pilot-based LS channel estimates. I compared NMSE, BER, BLER, goodput, and inference latency on held-out channel conditions.”
 
-Replace the last sentence with your measured conditions and results after running the notebook.
+On the completed CPU run, you can add: “At 4 dB over 960 held-out blocks per receiver, the CNN receiver had 20 block errors (2.08%; 95% Wilson CI 1.35–3.20%) versus 85 for LS (8.85%; 7.22–10.82%). The CNN's channel-estimator latency was 13.18 ms p50 and 14.94 ms p95 on CPU; that excludes detection and decoding.” Keep the other operating points qualified because their per-receiver intervals overlap.
 
 ## Model size and latency (from the implementation)
 
