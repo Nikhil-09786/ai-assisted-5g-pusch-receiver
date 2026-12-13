@@ -104,3 +104,28 @@ State the tested Eb/N0, held-out speed range, number of transport blocks per poi
 
 Replace the last sentence with your measured conditions and results after running the notebook.
 
+## Model size and latency (from the implementation)
+
+The default `ChannelRefiner(width=32, depth=3)` has **56,962 trainable parameters** (about **222.5 KiB** of FP32 weights, excluding framework/runtime memory). The count comes from the input convolution, three two-convolution residual units, and the two-channel output convolution. You can verify it after installing the package:
+
+```python
+from ai_pusch.network import ChannelRefiner
+model = ChannelRefiner()
+print(sum(parameter.numel() for parameter in model.parameters()))
+```
+
+The evaluation measures the LS estimator plus CNN refiner on a batch of one PUSCH slot. It performs 8 warm-up passes and 40 timed repetitions, synchronizing CUDA around each timed pass when a GPU is active. The script records median (p50) and 95th-percentile latency. This excludes LMMSE detection and LDPC decoding, so describe it as **channel-estimator latency**, not end-to-end receiver latency. State the actual device from `run_metadata.json` with any reported value.
+
+## Where to find each part in the code
+
+- `src/ai_pusch/system.py`: PUSCH configuration, 3GPP UMi channel, DMRS-based LS estimator, receiver wiring, and topology reset when batch shape changes.
+- `src/ai_pusch/network.py`: residual CNN and adapter that makes it callable as a Sionna channel estimator.
+- `src/ai_pusch/train.py`: seeded simulation batches, NMSE loss, gradient clipping, and checkpoint save.
+- `src/ai_pusch/evaluate.py`: shared evaluation batches, three receiver baselines, metrics aggregation, and estimator-only latency measurement.
+- `src/ai_pusch/metrics.py`: NMSE, bit/block errors, CSV writing, and plots.
+- `notebooks/project_walkthrough.ipynb`: runnable Colab path through setup, one link example, training, and evaluation.
+
+## 60-second whiteboard explanation
+
+Draw the path as `DMRS → LS channel estimate → residual CNN correction → LMMSE detector → LDPC decoder`. Mark the true channel as a training target and NMSE reference only; it is not an input to the CNN during inference. Then draw three evaluation curves: LS + LMMSE, CNN-refined LS + LMMSE, and perfect-CSI + LMMSE. Explain that perfect CSI is an ideal reference, while LS is the deployable baseline. Conclude with the measured result only after reading the CSV and plots; if NMSE improves but BLER does not, say so explicitly.
+
