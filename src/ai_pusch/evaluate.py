@@ -104,13 +104,16 @@ def evaluate(
                     link.config.max_test_speed_mps,
                 ),
             )
-            h_ls, err_var = link.ls_estimator(y, no)
-            h_target = link.align_true_channel(h_true, h_ls)
-            h_refined = refiner(h_ls, err_var)
-            nmse_sums["LS + LMMSE"] += float(channel_nmse(h_ls, h_target).item())
-            nmse_sums["CNN-refined LS + LMMSE"] += float(
-                channel_nmse(h_refined, h_target).item()
-            )
+            with torch.inference_mode():
+                h_ls, err_var = link.ls_estimator(y, no)
+                h_target = link.align_true_channel(h_true, h_ls)
+                h_refined = refiner(h_ls, err_var)
+                nmse_sums["LS + LMMSE"] += float(
+                    channel_nmse(h_ls, h_target).item()
+                )
+                nmse_sums["CNN-refined LS + LMMSE"] += float(
+                    channel_nmse(h_refined, h_target).item()
+                )
             nmse_count += 1
 
             with torch.inference_mode():
