@@ -96,7 +96,6 @@ class PUSCHLink:
             device=self.device,
         )
         self.channel_model = UMi(
-        self._topology_batch_size: int | None = None
             carrier_frequency=self.config.carrier_frequency_hz,
             o2i_model="low",
             ut_array=ut_array,
@@ -106,6 +105,7 @@ class PUSCHLink:
             enable_shadow_fading=False,
             device=self.device,
         )
+        self._topology_batch_size: int | None = None
         self.channel = OFDMChannel(
             self.channel_model,
             self.transmitter.resource_grid,
