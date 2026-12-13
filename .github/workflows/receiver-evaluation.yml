@@ -29,10 +29,10 @@ jobs:
       PYTHONUNBUFFERED: 1
     steps:
       - name: Check out project branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
           cache: pip
@@ -50,8 +50,15 @@ jobs:
       - name: Evaluate held-out mobility sweep
         run: python -m ai_pusch.evaluate --checkpoint artifacts/channel_refiner.pt --batches 60 --batch-size 8 --output-dir results
 
+      - name: Print measured outputs in the run log
+        run: |
+          echo '--- metrics.csv ---'
+          cat results/metrics.csv
+          echo '--- run_metadata.json ---'
+          cat results/run_metadata.json
+
       - name: Save measured outputs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: pusch-evaluation-${{ github.run_id }}
           path: |
