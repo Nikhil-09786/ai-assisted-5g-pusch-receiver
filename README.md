@@ -14,7 +14,7 @@ This repository does not claim a new neural-receiver architecture. The contribut
 - A residual CNN channel refiner that receives the LS estimate and estimated error variance.
 - Training against simulator channel ground truth; at inference the model receives only the pilot-derived estimate and error variance.
 - Baselines for LS channel estimation with LMMSE detection and perfect CSI as a reference ceiling.
-- SNR-sweep evaluation for NMSE, BER, BLER, goodput, and model latency.
+- SNR-sweep evaluation for NMSE, BER, BLER with 95% Wilson confidence intervals, goodput, and channel-estimator latency.
 - A Colab walkthrough, study guide, interview questions, and an evidence-based resume bullet template.
 
 The 5G NR PUSCH implementation uses the PHY subset supported by Sionna. It is a link-level simulation, not a complete 5G stack or a product-ready receiver.
@@ -45,7 +45,7 @@ Install a PyTorch build that matches your machine using the [official PyTorch se
 - The simulator ground-truth channel is used as the training target and for evaluation NMSE only. Receiver inference uses pilot-based LS estimates and error variance.
 - Keep the generated `metrics.csv`, `run_metadata.json`, and plots with any result summary. They are ignored by Git by default; attach them when sharing a measured result.
 
-These settings define a small link-level study, not a statistically exhaustive reliability qualification. At 960 blocks per point, report the denominator and avoid strong claims about very low BLER.
+These settings define a small link-level study, not a statistically exhaustive reliability qualification. At 960 blocks per point, report the denominator and 95% Wilson interval; avoid strong claims about very low BLER.
 
 ## Results and claims
 
