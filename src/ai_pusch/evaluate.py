@@ -108,9 +108,7 @@ def evaluate(
                 h_ls, err_var = link.ls_estimator(y, no)
                 h_target = link.align_true_channel(h_true, h_ls)
                 h_refined = refiner(h_ls, err_var)
-                nmse_sums["LS + LMMSE"] += float(
-                    channel_nmse(h_ls, h_target).item()
-                )
+                nmse_sums["LS + LMMSE"] += float(channel_nmse(h_ls, h_target).item())
                 nmse_sums["CNN-refined LS + LMMSE"] += float(
                     channel_nmse(h_refined, h_target).item()
                 )
@@ -166,24 +164,6 @@ def evaluate(
         "checkpoint": str(checkpoint),
         "seed": seed,
         "device": device,
-        "link_config": link.config.__dict__,
-        "model": {
-            "architecture": "ChannelRefiner",
-            "parameter_count": sum(
-                parameter.numel() for parameter in refiner.parameters()
-            ),
-        },
-        "training": {
-            key: checkpoint_data[key]
-            for key in (
-                "seed",
-                "steps",
-                "batch_size",
-                "learning_rate",
-                "device_used_for_training",
-            )
-            if key in checkpoint_data
-        },
         "ebno_values_db": list(ebno_values),
         "batches_per_point": batches,
         "batch_size": batch_size,
@@ -227,3 +207,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
