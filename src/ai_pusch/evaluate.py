@@ -169,7 +169,9 @@ def evaluate(
         "link_config": link.config.__dict__,
         "model": {
             "architecture": "ChannelRefiner",
-            "parameter_count": sum(parameter.numel() for parameter in refiner.parameters()),
+            "parameter_count": sum(
+                parameter.numel() for parameter in refiner.parameters()
+            ),
         },
         "training": {
             key: checkpoint_data[key]
