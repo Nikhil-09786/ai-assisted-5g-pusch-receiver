@@ -96,6 +96,7 @@ class PUSCHLink:
             device=self.device,
         )
         self.channel_model = UMi(
+        self._topology_batch_size: int | None = None
             carrier_frequency=self.config.carrier_frequency_hz,
             o2i_model="low",
             ut_array=ut_array,
@@ -133,6 +134,14 @@ class PUSCHLink:
         min_speed_mps: float,
         max_speed_mps: float,
     ) -> None:
+        if (
+            self._topology_batch_size is not None
+            and batch_size != self._topology_batch_size
+        ):
+            # Sionna freezes topology tensor shapes after the first call.
+            # Evaluation latency warm-up uses batch size 1 before the main batch.
+            self.channel_model.reset_topology()
+        self._topology_batch_size = batch_size
         topology = gen_single_sector_topology(
             batch_size=batch_size,
             num_ut=self.config.num_users,
