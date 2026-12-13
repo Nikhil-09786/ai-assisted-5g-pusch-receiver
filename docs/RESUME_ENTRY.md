@@ -1,15 +1,12 @@
 # Resume entry
 
-This version describes the implemented code and does not claim a measured performance gain. Replace it with the result-backed version only after a successful full evaluation and review of `results/metrics.csv`, `run_metadata.json`, and the plots.
+This wording uses the successful 960-block-per-point CPU simulation. Keep the simulated scope and block count when discussing the result; do not describe estimator latency as end-to-end receiver latency.
 
 **AI-Assisted 5G NR PUSCH Channel Estimation** | Python, PyTorch, NVIDIA Sionna
 
 - Implemented a two-user 5G NR PUSCH link-level experiment with DMRS pilots, a 3GPP UMi channel, multi-antenna reception, and an LS channel-estimation plus LMMSE-detection baseline.
-- Implemented a residual CNN that uses LS channel estimates and pilot error variance to predict a complex channel correction; built seeded training and evaluation workflows for NMSE, BER, BLER, goodput, and estimator latency under a held-out mobility shift.
+- Implemented a 56,962-parameter residual CNN that refines pilot-based LS channel estimates using the estimate and its error-variance map; trained and evaluated it on held-out 8–18 m/s mobility conditions.
+- In a CPU simulation at 4 dB with 960 transport blocks per receiver, observed BLER of 2.08% (20/960; 95% Wilson CI 1.35–3.20%) for CNN-refined LS versus 8.85% (85/960; 7.22–10.82%) for LS; goodput was 1,323.8 versus 1,232.3 bits/slot/user. CNN channel-estimator latency was 13.18 ms p50 / 14.94 ms p95 on CPU.
 
-After running and reviewing the experiment, add a third bullet only if the data supports it. State the simulated scope and denominator explicitly. For example:
-
-- Evaluated CNN-refined channel estimation against LS and perfect-CSI reference receivers on held-out [speed range] conditions; measured [NMSE/BLER/goodput result] at [Eb/N0] with [latency] estimator latency on [device].
-
-Do not say the CNN improves BLER unless the saved results support that statement. If there is no reliable BLER gain, describe the measured trade-off instead.
+These are Monte Carlo observations on a Sionna simulation, not an over-the-air result. At the other Eb/N0 points, the per-receiver Wilson intervals overlap, so avoid generalizing the 4 dB comparison to every operating point.
 
