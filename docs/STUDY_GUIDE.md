@@ -68,8 +68,39 @@ BER is the fraction of incorrectly decoded bits. BLER is the fraction of transpo
 9. What is an LLR and why does the LDPC decoder need soft input?
 10. What is the model's cost in parameters and inference time?
 
+## Strong answers to likely follow-ups
+
+### What exactly did you build?
+
+“I implemented a link-level experiment around a two-user PUSCH uplink in Sionna. My model is a small residual CNN inserted as a channel estimator before the otherwise fixed LMMSE detector and LDPC decoder. This lets me test whether pilot-derived LS estimates can be refined without changing the rest of the receiver.”
+
+### What does the model see, and what is unavailable at inference?
+
+“It sees the complex LS channel estimate, represented as real and imaginary channels, plus the logarithm of the LS error-variance map. The simulator's true channel is the supervised target during training and a reference for NMSE evaluation. It is not passed to the receiver during decoding.”
+
+### Why use a residual output?
+
+“The network predicts a correction added to the LS estimate. Its output layer starts at zero, so the initial model is exactly the LS estimator. The network must learn a correction supported by training data instead of replacing the baseline arbitrarily.”
+
+### Why might better NMSE fail to improve BLER?
+
+“NMSE averages channel error over resource elements. A small average improvement may not change the LLRs near the decoder's decision boundary, and a few poorly estimated resource elements can still cause a transport block failure. I therefore compare decoded BER and BLER as well as channel NMSE.”
+
+### How did you separate training and evaluation?
+
+“The training and evaluation use different random seeds and different user-speed ranges: training uses 0–8 m/s and evaluation uses 8–18 m/s. This checks a mobility shift, though it is not a complete guarantee against every form of scenario leakage. I also compare the receivers on the same generated batch at each Eb/N0.”
+
+### What are the experiment's limitations?
+
+“It is a small simulated link with four PRBs, a fixed receiver configuration, a limited number of Monte Carlo blocks, and a mobility-only shift. It does not demonstrate real-time deployment, standards certification, or performance on measured over-the-air channels. The perfect-CSI curve is only an upper-reference baseline.”
+
+### How should you talk about results?
+
+State the tested Eb/N0, held-out speed range, number of transport blocks per point, device, and latency method. Say whether the CNN changed NMSE and whether that translated into BLER or goodput. If it did not, report that honestly as a trade-off or negative result.
+
 ## Short project explanation
 
 “I built a Sionna 5G NR PUSCH link-level experiment with two uplink users. I kept the conventional LMMSE detector and LDPC decoder fixed, then tested whether a residual CNN could refine pilot-based LS channel estimates. I compared NMSE, BER, BLER, goodput, and inference latency on held-out channel conditions.”
 
 Replace the last sentence with your measured conditions and results after running the notebook.
+
