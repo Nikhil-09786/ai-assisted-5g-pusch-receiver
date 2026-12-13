@@ -166,6 +166,22 @@ def evaluate(
         "checkpoint": str(checkpoint),
         "seed": seed,
         "device": device,
+        "link_config": link.config.__dict__,
+        "model": {
+            "architecture": "ChannelRefiner",
+            "parameter_count": sum(parameter.numel() for parameter in refiner.parameters()),
+        },
+        "training": {
+            key: checkpoint_data[key]
+            for key in (
+                "seed",
+                "steps",
+                "batch_size",
+                "learning_rate",
+                "device_used_for_training",
+            )
+            if key in checkpoint_data
+        },
         "ebno_values_db": list(ebno_values),
         "batches_per_point": batches,
         "batch_size": batch_size,
