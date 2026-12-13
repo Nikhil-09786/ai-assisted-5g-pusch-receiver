@@ -49,7 +49,19 @@ These settings define a small link-level study, not a statistically exhaustive r
 
 ## Results and claims
 
-Generated CSV files and plots are written to `results/`. This repository intentionally contains no invented performance numbers. Resume claims should be added only after running the notebook and checking the saved outputs. Report the device and latency method with timing results.
+The full CPU evaluation was run on the `codex/eval-inference-mode` branch using Python 3.11.18, PyTorch 2.15.0+cpu, and Sionna 2.2.1. It used 300 training steps (seed 2026) and 960 held-out transport blocks per receiver and Eb/N0 point (evaluation seed 2718; user speeds 8–18 m/s). At 4 dB:
+
+| Receiver | Block errors / blocks | BLER (95% Wilson interval) | Channel NMSE | Goodput (bits/slot/user) |
+| --- | ---: | ---: | ---: | ---: |
+| LS + LMMSE | 85 / 960 | 8.85% (7.22–10.82%) | 0.1294 | 1,232.3 |
+| CNN-refined LS + LMMSE | 20 / 960 | 2.08% (1.35–3.20%) | 0.0677 | 1,323.8 |
+| Perfect CSI + LMMSE | 0 / 960 | 0.00% (0.00–0.40%) | — | 1,352.0 |
+
+At this point, the CNN receiver's observed BLER was 6.77 percentage points lower than LS, and its measured goodput was 7.4% higher. Across all five Eb/N0 points, the CNN had lower observed NMSE and BLER than LS; at 8–16 dB, the 95% per-receiver Wilson intervals overlap, so avoid claiming a clear BLER advantage there. These are simulated results from a four-PRB link with a mobility shift, not an over-the-air or product receiver result.
+
+The CNN estimator took 13.18 ms p50 and 14.94 ms p95 per one-slot batch on CPU. This times the LS estimator plus CNN refiner only; it excludes LMMSE detection and LDPC decoding. The perfect-CSI receiver is an ideal reference, not a deployable method. At 960 blocks per point, zero observed errors still has a nonzero confidence bound.
+
+Download the complete `metrics.csv`, `run_metadata.json`, and plots from the [successful GitHub Actions run](https://github.com/Nikhil-09786/ai-assisted-5g-pusch-receiver/actions/runs/49125417779). The run artifact is retained for 30 days. Quote the scope, denominator, device, and estimator-only latency method alongside these numbers.
 
 ## Project structure
 
