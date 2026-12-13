@@ -43,6 +43,7 @@ BER is the fraction of incorrectly decoded bits. BLER is the fraction of transpo
 - **NMSE:** `mean(|H_hat - H|^2) / mean(|H|^2)`. Lower is better.
 - **BER:** incorrect decoded bits divided by transmitted information bits.
 - **BLER:** failed transport blocks divided by transmitted transport blocks.
+- **BLER confidence interval:** the CSV includes a two-sided 95% Wilson score interval. At 960 blocks per point, an observed zero failures is not evidence that the true BLER is zero; discuss its interval upper bound.
 - **Goodput per slot:** information bits per block multiplied by the successful-block fraction.
 - **Inference latency:** time for the learned estimator to process one batch of channel estimates. State the device, batch size, warm-up, and timing method.
 
