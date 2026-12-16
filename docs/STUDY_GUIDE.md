@@ -130,3 +130,42 @@ The evaluation measures the LS estimator plus CNN refiner on a batch of one PUSC
 
 Draw the path as `DMRS → LS channel estimate → residual CNN correction → LMMSE detector → LDPC decoder`. Mark the true channel as a training target and NMSE reference only; it is not an input to the CNN during inference. Then draw three evaluation curves: LS + LMMSE, CNN-refined LS + LMMSE, and perfect-CSI + LMMSE. Explain that perfect CSI is an ideal reference, while LS is the deployable baseline. Conclude with the measured result only after reading the CSV and plots; if NMSE improves but BLER does not, say so explicitly.
 
+
+## Part 2: the neural demapper (LLR generation)
+
+### The idea in one breath
+
+After LMMSE equalization, each data RE gives an estimate `x_hat` of the transmitted 16-QAM symbol plus an effective noise variance `no_eff`. A demapper turns that into four LLRs, `LLR = ln(P(b=1)/P(b=0))`. The sign is the bit decision and the magnitude is the confidence. The LDPC decoder relies on that confidence, so **over-confident wrong LLRs are worse than uncertain ones.**
+
+Max-log and APP demappers assume the remaining error is Gaussian with variance `no_eff`. With one DMRS at symbol 2 and users at 8–18 m/s, the channel drifts after the pilot. That drift is not included in `no_eff`, so late symbols get LLRs that are too confident. The MLP sees the same `x_hat` and `no_eff`, plus how far the symbol is from the DMRS, and learns to scale its confidence correctly.
+
+### Concepts to know
+
+- **LLR:** `ln(P(b=1|y)/P(b=0|y))`. In Sionna, a positive value means bit 1.
+- **Max-log vs APP:** APP sums over every constellation point; max-log keeps only the nearest point for each bit value. They matched here, which shows the approximation was not the problem.
+- **Bit-metric decoding / BCE loss:** training on binary cross-entropy between LLRs and true bits gives LLRs that are calibrated probabilities. That is exactly what a soft-input decoder needs.
+- **BMI (bitwise mutual information):** `1 − E[log2(1 + exp(−(2b−1)·LLR))]`. It is 1 for perfect LLRs and 0 for useless ones. It is negative when LLRs are confidently wrong. It measures LLR quality without running the decoder.
+- **Channel ageing:** the channel at symbol 13 is not the channel at the DMRS. Doppler at 18 m/s and 3.5 GHz is about 210 Hz. More DMRS symbols (`additional_position`) would reduce the problem, at the cost of pilot overhead.
+
+### Interview answers
+
+**Why not just use the APP demapper?**
+"I tried it as a baseline. APP and max-log gave identical BLER and BMI, because the loss came from the noise model, not the approximation. The learned demapper fixes the model mismatch."
+
+**How do you know the gain comes from ageing and not something else?**
+"I measured BMI per OFDM symbol. At the DMRS, all demappers were equal (≈0.93 at 8 dB). Eleven symbols later, max-log dropped to 0.44 while the MLP kept 0.72. At 16 dB, max-log BMI on those symbols was negative: high SNR makes it even more over-confident. That's why LS + max-log BLER flattened at high Eb/N0."
+
+**Why did the demapper not clearly help after the CNN estimator?**
+"The CNN already reduces the estimation error the demapper corrects. Training the demapper behind the CNN did not resolve it either. With 960 blocks per point the intervals overlap, so I report it as unclear rather than as a gain. A joint fine-tune of estimator and demapper is the next experiment."
+
+**What's the cost?**
+"4,740 parameters, one small MLP shared by every resource element. On CPU, equalization plus LLR generation took 2.07 ms p50 per slot, versus 2.77 ms for Sionna's max-log demapper. That excludes channel estimation and decoding."
+
+**What would you do with more time?**
+"Use more test blocks or a paired test such as McNemar on identical slots, check other MCS levels and DMRS configurations, train the estimator and demapper jointly, and check robustness to speeds above 18 m/s."
+
+### Where it lives in code
+
+- `src/ai_pusch/demapper.py`: DMRS-distance feature, `NeuralDemapper`, and `EqualizerDemapperDetector`. The detector drops into Sionna's `PUSCHReceiver`; with `"maxlog"` it reproduces Sionna's default detector exactly.
+- `src/ai_pusch/train_demapper.py`: BCE training against scrambled coded bits, optionally behind the CNN estimator.
+- `src/ai_pusch/evaluate_demapper.py`: seven receivers on shared slots, per-symbol BMI, latency, plots.

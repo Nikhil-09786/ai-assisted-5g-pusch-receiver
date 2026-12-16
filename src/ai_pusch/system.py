@@ -18,6 +18,7 @@ from sionna.phy.nr import (
 )
 from sionna.phy.utils import ebnodb2no
 
+from .demapper import EqualizerDemapperDetector, NeuralDemapper
 from .network import ChannelRefiner, LearnedPUSCHEstimator
 
 
@@ -208,3 +209,43 @@ class PUSCHLink:
             device=self.device,
         )
 
+    @property
+    def num_bits_per_symbol(self) -> int:
+        return int(self.pusch_configs[0].tb.num_bits_per_symbol)
+
+    def make_detector(
+        self, demapper: str | NeuralDemapper = "maxlog"
+    ) -> EqualizerDemapperDetector:
+        return EqualizerDemapperDetector(
+            self.transmitter.resource_grid,
+            self.stream_management,
+            self.num_bits_per_symbol,
+            demapper=demapper,
+            device=self.device,
+        )
+
+    def make_receiver(
+        self,
+        refiner: ChannelRefiner | None = None,
+        demapper: str | NeuralDemapper = "maxlog",
+        perfect_csi: bool = False,
+    ) -> PUSCHReceiver:
+        """Build a receiver from an estimator choice and a demapper choice."""
+        if perfect_csi:
+            estimator = "perfect"
+        elif refiner is not None:
+            estimator = LearnedPUSCHEstimator(self.ls_estimator, refiner)
+        else:
+            estimator = self.ls_estimator
+        return PUSCHReceiver(
+            self.transmitter,
+            channel_estimator=estimator,
+            mimo_detector=self.make_detector(demapper),
+            stream_management=self.stream_management,
+            return_tb_crc_status=True,
+            device=self.device,
+        )
+
+    def coded_bits(self, bits: torch.Tensor) -> torch.Tensor:
+        """Scrambled LDPC codeword bits, aligned with layer-demapped LLRs."""
+        return self.transmitter._tb_encoder(bits)

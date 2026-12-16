@@ -18,6 +18,18 @@ def channel_nmse(h_est: torch.Tensor, h_true: torch.Tensor) -> torch.Tensor:
     return error_power / channel_power
 
 
+def bitwise_mutual_information(llr: torch.Tensor, coded_bits: torch.Tensor) -> float:
+    """Estimate of achievable bits per coded bit from LLRs (higher is better).
+
+    ``BMI = 1 - E[log2(1 + exp(-(2b - 1) * LLR))]``. It measures LLR quality
+    directly: it penalizes both wrong signs and over- or under-confidence,
+    and equals ``1 - BCE / ln 2`` for the BCE loss used to train the demapper.
+    """
+    signs = 2.0 * coded_bits.to(llr.dtype) - 1.0
+    bce = torch.nn.functional.softplus(-signs * llr).mean()
+    return float(1.0 - bce.item() / math.log(2.0))
+
+
 def bit_and_block_errors(
     bits_hat: torch.Tensor,
     bits: torch.Tensor,

@@ -1,0 +1,59 @@
+{
+  "demapper_checkpoint": "artifacts/neural_demapper.pt",
+  "demapper_cnn_checkpoint": "artifacts/neural_demapper_cnn.pt",
+  "cnn_checkpoint": "artifacts/channel_refiner.pt",
+  "python_version": "3.13.18",
+  "pytorch_version": "2.15.0+cu132",
+  "sionna_version": "2.2.1",
+  "platform": "Linux-6.18.44-fc-v2641-x86_64-with-glibc2.39",
+  "device": "cpu",
+  "evaluation_seed": 2718,
+  "demapper_training": {
+    "seed": 2027,
+    "steps": 1500,
+    "batch_size": 16,
+    "learning_rate": 0.002,
+    "num_parameters": 4740
+  },
+  "demapper_cnn_training": {
+    "seed": 2027,
+    "steps": 1500,
+    "batch_size": 16
+  },
+  "cnn_training": {
+    "seed": 2026,
+    "steps": 300,
+    "batch_size": 16
+  },
+  "ebno_values_db": [
+    0,
+    4,
+    8,
+    12,
+    16
+  ],
+  "blocks_per_curve_point": 960,
+  "training_speed_mps": [
+    0.0,
+    8.0
+  ],
+  "test_speed_mps": [
+    8.0,
+    18.0
+  ],
+  "llr_generation_latency_ms_per_slot_p50_p95": {
+    "maxlog": [
+      2.770802499981073,
+      4.84732723236084
+    ],
+    "app": [
+      2.8019305000270833,
+      3.1892316341400146
+    ],
+    "neural": [
+      2.0740894999562443,
+      2.203444480895996
+    ]
+  },
+  "latency_note": "LMMSE equalization + demapping for one slot, two users; excludes channel estimation and LDPC decoding."
+}
