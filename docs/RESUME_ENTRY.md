@@ -1,4 +1,24 @@
-# Resume entry
+# Resume entry (v2, current)
+
+**AI-Assisted 5G NR PUSCH Receiver** | Python, PyTorch, NVIDIA Sionna | [github.com/Nikhil-09786/ai-assisted-5g-pusch-receiver](https://github.com/Nikhil-09786/ai-assisted-5g-pusch-receiver)
+
+- Built a two-user 5G NR PUSCH link-level testbed (DMRS, 3GPP UMi, LMMSE detection, LDPC) benchmarking AI receiver blocks against LS and LMMSE channel estimation with McNemar paired tests on held-out 8–18 m/s mobility.
+- Trained a 57k-parameter residual CNN on top of LMMSE estimation that cut the Eb/N0 needed for 10% BLER by ~0.3 dB vs. LMMSE (significant at 0–4 dB, p ≤ 0.008); CNN on LS matched LMMSE at half its CPU latency without channel statistics.
+- Designed a 4.7k-parameter neural demapper that fixed over-confident LLRs at 20–30 m/s (block errors 159 vs 176, p = 1.5e-5), and showed that a second DMRS symbol still beats 1-DMRS AI receivers at low SNR.
+
+## One-line version
+
+AI channel estimation and LLR generation for 5G NR PUSCH (Sionna, PyTorch): ~0.3 dB over LMMSE estimation, robustness gains at high speed, pilot-overhead trade-off analysis.
+
+## How to talk about it
+
+"My first version compared the CNN against LS and showed a big gain. When I added a proper LMMSE estimator, most of that gain went to LMMSE. The AI still adds about 0.3 dB, and the neural demapper helps at high speed, where LMMSE's error model breaks down. I report both versions in the repo."
+
+Don't say the AI "beats the conventional receiver by 6 percentage points". That was against LS, which is the v1 result.
+
+---
+
+# Resume entry (v1, superseded: LS-only baseline)
 
 This wording uses the successful 960-block-per-point CPU simulation. Keep the simulated scope and block count when discussing the result; do not describe estimator latency as end-to-end receiver latency.
 

@@ -1,0 +1,25 @@
+{
+  "receivers": [
+    "LS est. (linear interp.)",
+    "LMMSE est.",
+    "CNN on LS",
+    "CNN on LMMSE",
+    "LMMSE + neural demapper",
+    "Perfect CSI"
+  ],
+  "reference_for_mcnemar": "LMMSE est.",
+  "seed": 31415,
+  "batches": 60,
+  "batch_size": 8,
+  "users_per_slot": 2,
+  "tbs_bits_1dmrs": 1352,
+  "python": "3.13.18",
+  "torch": "2.15.0+cu132",
+  "sionna": "2.2.1",
+  "platform": "Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39",
+  "lmmse_covariances": "estimated from 0-8 m/s training channels (artifacts/covariances_dmrs*.pt)",
+  "blocks_per_point": {
+    "bler": 960,
+    "speed and dmrs": 480
+  }
+}

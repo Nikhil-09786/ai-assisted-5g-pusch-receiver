@@ -1,6 +1,8 @@
 # Robust AI-Assisted 5G NR PUSCH Receiver
 
-An independently implemented, reproducible study of a small residual CNN for refining pilot-based channel estimates in a simulated multi-user 5G NR uplink. The project compares the learned estimator with a conventional LS channel-estimation baseline and reports channel NMSE, BER, BLER, goodput per slot, and inference latency.
+An independently implemented, reproducible study of AI receiver blocks in a simulated two-user 5G NR uplink (PUSCH): a residual CNN for channel estimation and a neural demapper for LLR generation. Both are benchmarked against conventional receivers, including **LMMSE channel estimation**, with paired statistics. The study reports BLER, throughput, channel NMSE, speed robustness, pilot-overhead trade-offs and latency.
+
+> **v2 (current):** all receivers re-evaluated against a fair LMMSE baseline on shared slots. See [Results v2](#results-v2-fair-baseline-paired-evaluation). The v1 results further down compared against LS only and overstate the AI gain; they are kept for transparency.
 
 ## Research question
 
@@ -35,6 +37,20 @@ python -m ai_pusch.train --steps 300 --batch-size 16
 python -m ai_pusch.evaluate --checkpoint artifacts/channel_refiner.pt
 ```
 
+v2 study (several hours on a 2-core CPU; a GPU is much faster):
+
+```bash
+python -m ai_pusch.train --steps 1500 --base ls    --seed 2026 --output artifacts/cnn_ls_s2026.pt
+python -m ai_pusch.train --steps 1000 --base lmmse --seed 2026 --output artifacts/cnn_lmmse_s2026.pt
+python -m ai_pusch.train_demapper --base lmmse --steps 1500 --output artifacts/demapper_v2.pt
+python -m ai_pusch.evaluate_all --studies bler                # 960 blocks per point
+python -m ai_pusch.evaluate_all --studies speed dmrs latency
+python -m ai_pusch.train --steps 1500 --seed 2027 --output artifacts/cnn_ls_s2027.pt   # seed study
+python -m ai_pusch.train --steps 1500 --seed 2028 --output artifacts/cnn_ls_s2028.pt
+python -m ai_pusch.evaluate_seeds
+pytest -q tests
+```
+
 Install a PyTorch build that matches your machine using the [official PyTorch selector](https://pytorch.org/get-started/locally/). On Colab, the notebook clones the `codex/eval-inference-mode` working branch, installs the package, trains, and evaluates. The first run can take several minutes. Use smaller step counts to check the setup; use the full settings for reportable results.
 
 ## Reproducibility
@@ -47,7 +63,88 @@ Install a PyTorch build that matches your machine using the [official PyTorch se
 
 These settings define a small link-level study, not a statistically exhaustive reliability qualification. At 960 blocks per point, report the denominator and 95% Wilson interval; avoid strong claims about very low BLER.
 
-## Results and claims
+## Results v2: fair baseline, paired evaluation
+
+**Setup.** Two users, 4 PRBs, 16-QAM (code rate 0.54, TBS 1,352 bits), one front-loaded DMRS symbol, 3GPP UMi channel, and a 2 × 2 dual-polarized gNB array (8 antennas). Training uses 0–8 m/s; testing uses held-out 8–18 m/s. Every receiver processes **the same received slots**: 960 transport blocks per Eb/N0 point, 480 per speed bin or SNR point. Differences are tested against LMMSE with **McNemar's exact paired test**. Code: `src/ai_pusch/evaluate_all.py`; results: `results/v2/`.
+
+Receivers:
+- **LS est.:** the v1 baseline (LS + linear interpolation).
+- **LMMSE est.:** Sionna's `PUSCHLMMSEChannelEstimator`, with time/frequency covariances measured from the same 0–8 m/s training channels the CNN sees (`lmmse.py`).
+- **CNN on LS / CNN on LMMSE:** the 57k-parameter residual CNN refines that estimate (1,500 / 1,000 training steps).
+- **LMMSE + neural demapper:** a 4.7k-parameter MLP that produces LLRs, trained behind LMMSE.
+- **Perfect CSI:** the upper bound.
+
+Every receiver uses the same LMMSE MIMO detection and LDPC decoding.
+
+### BLER vs. Eb/N0 (held-out 8–18 m/s)
+
+![BLER, all receivers](results/v2/figures/bler_all.png)
+
+| Receiver | Eb/N0 for 10% BLER | Errors at 0 dB | Errors at 4 dB | Channel NMSE at 4 dB |
+| --- | ---: | ---: | ---: | ---: |
+| LS est. | 4.08 dB | 721 / 960 | 100 / 960 | −8.86 dB |
+| **LMMSE est. (conventional)** | **1.69 dB** | 225 | 30 | −11.69 dB |
+| CNN on LS | 1.65 dB | 239 (p = 0.08) | **19 (p = 0.003)** | −11.82 dB |
+| **CNN on LMMSE** | **1.35 dB** | **201 (p = 2 × 10⁻⁵)** | 22 (p = 0.008) | −12.14 dB |
+| LMMSE + neural demapper | 1.62 dB | 232 (p = 0.31) | 25 (p = 0.06) | −11.69 dB |
+| Perfect CSI | < 0 dB | 17 | 0 | — |
+
+p-values are McNemar's paired test against LMMSE. The 10% points are interpolated between simulated points 2 dB apart. Full table, with Wilson intervals and goodput: `results/v2/bler.csv` and `summary.csv`.
+
+What this shows:
+- **Most of v1's gain came from the weak baseline.** LMMSE alone needs 2.4 dB less Eb/N0 than LS for 10% BLER.
+- **AI still adds a real but smaller gain.** CNN on LMMSE is significantly better than LMMSE at 0, 2 and 4 dB (about 0.3 dB at 10% BLER). CNN on LS matches LMMSE and needs no channel statistics.
+- **Above 6 dB, every realistic receiver flattens at about 1–1.5% BLER, while perfect CSI is error-free.** With one DMRS symbol, the channel changes during the slot and no estimator can see that from the pilot alone. Differences there are not significant.
+- **The three CNN training seeds agree within 0.07 dB channel NMSE** at every SNR (`results/v2/seeds.csv`).
+
+### BLER vs. speed (Eb/N0 = 4 dB)
+
+![BLER vs speed](results/v2/figures/bler_vs_speed.png)
+
+- BLER rises with speed for every receiver; at 25–30 m/s, LMMSE reaches 37%. Perfect CSI had no errors in any bin, so the loss is entirely channel-estimation/ageing error.
+- **The neural demapper helps most where LMMSE's error model is most wrong: high speed, far beyond its 0–8 m/s training.** At 25–30 m/s it had 159 vs 176 block errors (p = 1.5 × 10⁻⁵), and at 20–25 m/s 74 vs 85 (p = 0.003). LMMSE's own error-variance estimate is 2–6× too optimistic at these speeds, so its LLRs are over-confident; the demapper corrects that.
+- **CNN on LS is significantly better than LMMSE** at 10–15 m/s (6 vs 12, p = 0.03) and 25–30 m/s (164 vs 176, p = 0.01).
+
+### Pilot overhead: 1 DMRS + AI vs. 2 DMRS
+
+![DMRS throughput](results/v2/figures/dmrs_throughput.png)
+
+A second DMRS symbol (at OFDM symbol 11) lets a conventional receiver track the channel across the slot. It costs 24 data REs (648 → 624). NR's TBS formula caps REs at 156 per PRB, so the transport block stays at 1,352 bits and the cost appears as a **higher code rate**. Throughput is compared at **equal per-RE SNR** (Eb/N0 would hide the pilot cost), 480 blocks per point (`results/v2/dmrs_overhead.csv`).
+
+| SNR | 1 DMRS: LMMSE | 1 DMRS: best AI | 2 DMRS: LMMSE |
+| ---: | ---: | ---: | ---: |
+| 2 dB | 1.83 Mbit/s | 1.90 (CNN on LMMSE) | **2.25** |
+| 4 dB | 2.47 | 2.51 (CNN on LS) | 2.52 |
+| 6 dB | 2.61 | 2.64 (CNN on LMMSE) | 2.67 |
+
+- **At low SNR, the second pilot wins clearly.** It averages noise and tracks the channel, and AI on a single pilot can't recover information that was never sent.
+- **From about 4 dB, 1 DMRS + AI is within the confidence intervals of 2 DMRS + LMMSE.** So AI does not let you drop the pilot at low SNR, but at moderate SNR the two configurations perform about the same.
+- **CNN on LS fails below its training SNR range.** At 0 dB SNR (≈ −3 dB Eb/N0, below the 0–16 dB it was trained on) it had 93% BLER vs 76% for LMMSE. LMMSE degrades gracefully; the CNN does not.
+
+### Complexity and latency
+
+| Channel estimation stage (one slot, 2 users, CPU, batch 1) | p50 | p95 |
+| --- | ---: | ---: |
+| LS | 1.2 ms | 1.4 ms |
+| LMMSE (Sionna) | 23.6 ms | 26.4 ms |
+| CNN on LS (56,962 parameters) | 12.4 ms | 16.2 ms |
+| CNN on LMMSE | 43.3 ms | 46.1 ms |
+
+The CNN on LS matches LMMSE's accuracy at about half its latency here, without needing channel statistics. Sionna's LMMSE is a general research implementation; a product would precompute its filters, so treat this as indicative (`results/v2/latency.json`).
+
+### Bottom line for v2
+
+| Claim | Status |
+| --- | --- |
+| AI beats LS channel estimation | True, but LS is a weak baseline |
+| AI beats LMMSE channel estimation | Yes, modestly (~0.3 dB with CNN on LMMSE), significant at low SNR |
+| CNN matches LMMSE without channel statistics, at half the latency | Yes, in this setup |
+| Neural demapper helps | Only at high speed (20–30 m/s), where LMMSE's LLRs are over-confident |
+| AI replaces a second DMRS symbol | No at low SNR; about equivalent from ~4 dB |
+
+## Results v1 (superseded: LS-only baseline)
+
+The section below is the original study. It compares the CNN with LS only, which v2 shows is a weak baseline. Kept as the record of the first experiment.
 
 The full CPU evaluation was run on the `codex/eval-inference-mode` branch using Python 3.11.18, PyTorch 2.15.0+cpu, and Sionna 2.2.1. It used 300 training steps (seed 2026) and 960 held-out transport blocks per receiver and Eb/N0 point (evaluation seed 2718; user speeds 8–18 m/s). At 4 dB:
 
@@ -63,7 +160,9 @@ The CNN estimator took 13.18 ms p50 and 14.94 ms p95 per one-slot batch on CPU. 
 
 The tracked [metrics CSV](results/metrics.csv) and [run metadata](results/run_metadata.json) preserve all five operating points. Download the plots from the [successful GitHub Actions run](https://github.com/Nikhil-09786/ai-assisted-5g-pusch-receiver/actions/runs/49125417779); its artifact is retained for 30 days. Quote the scope, denominator, device, and estimator-only latency method alongside these numbers.
 
-## Extension: learned LLR generation (neural demapper)
+## Extension v1: learned LLR generation (neural demapper)
+
+> Superseded by v2 for the LMMSE comparison. Against LS the demapper helped at all Eb/N0; against LMMSE its benefit is limited to high speeds (see v2).
 
 **Research question:** after LMMSE equalization, can a small learned demapper produce better bit LLRs than the conventional max-log or exact (APP) demapper, and does that reduce BLER?
 
@@ -102,10 +201,12 @@ python -m ai_pusch.evaluate_demapper --batches 60 --batch-size 8 --output-dir re
 ## Project structure
 
 ```text
-src/ai_pusch/       Sionna link, CNN estimator, neural demapper, training, evaluation
+src/ai_pusch/       Sionna link, LMMSE baseline, CNN estimator, neural demapper, training, evaluation
+tests/              Unit tests (run in CI on every push)
 notebooks/          Colab walkthrough
 docs/               Study guide, interview prep, resume template
-results/            Committed CSVs and metadata; results/demapper/ also has figures
+results/v2/         Current results: CSVs, figures, metadata
+results/            v1 results (metrics.csv) and results/demapper/
 ```
 
 ## References

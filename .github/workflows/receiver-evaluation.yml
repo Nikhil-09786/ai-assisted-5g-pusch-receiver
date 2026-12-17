@@ -1,15 +1,9 @@
 name: Receiver evaluation
 
+# Full (slow) train + evaluate run of the original study. Manual trigger only;
+# unit tests run on every push via tests.yml.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - codex/eval-inference-mode
-    paths:
-      - .github/workflows/receiver-evaluation.yml
-      - pyproject.toml
-      - src/**
-      - notebooks/project_walkthrough.ipynb
 
 permissions:
   contents: read

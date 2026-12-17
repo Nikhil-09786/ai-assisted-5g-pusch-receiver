@@ -169,3 +169,33 @@ Max-log and APP demappers assume the remaining error is Gaussian with variance `
 - `src/ai_pusch/demapper.py`: DMRS-distance feature, `NeuralDemapper`, and `EqualizerDemapperDetector`. The detector drops into Sionna's `PUSCHReceiver`; with `"maxlog"` it reproduces Sionna's default detector exactly.
 - `src/ai_pusch/train_demapper.py`: BCE training against scrambled coded bits, optionally behind the CNN estimator.
 - `src/ai_pusch/evaluate_demapper.py`: seven receivers on shared slots, per-symbol BMI, latency, plots.
+
+
+## v2: what changed and what to say about it
+
+### Why add LMMSE estimation?
+
+LS on the DMRS + linear interpolation ignores two things a classical receiver can know: how the channel is correlated **across subcarriers** (from the delay spread) and **across OFDM symbols** (from the Doppler). LMMSE uses both covariances, `h_hat = R_hp (R_pp + σ²I)^-1 h_p`, and is the textbook optimal linear estimator. An AI estimator that doesn't beat LMMSE hasn't proven much. The covariances here are measured from the **training** channels (0–8 m/s), so LMMSE and the CNN get the same information.
+
+### The key results, in one breath
+
+- LMMSE beats LS by 2.4 dB at 10% BLER. Most of v1's "AI gain" was really "better than LS".
+- CNN on LMMSE beats LMMSE by about 0.3 dB, significantly at 0–4 dB.
+- CNN on LS matches LMMSE with no channel statistics, at half the CPU latency.
+- Above 6 dB, every receiver has a 1–1.5% error floor and perfect CSI has none. That's channel ageing over the slot with only one DMRS.
+- The neural demapper helps only at 20–30 m/s, where LMMSE's error variance is 2–6× too small, so its LLRs are over-confident.
+- A second DMRS symbol beats every 1-DMRS receiver at low SNR. From about 4 dB the two are equivalent on throughput.
+
+### Concepts to know cold
+
+- **McNemar's test:** both receivers decode the same blocks. Only the blocks where exactly one fails carry information about which is better. Under "no difference" those split 50/50, so the test is a binomial test on the discordant pairs. It's far more sensitive than comparing two BLERs with separate intervals.
+- **Why compare DMRS configurations at equal SNR, not Eb/N0:** Eb/N0 counts energy per *information* bit, so it already charges for pilot overhead. Equal per-RE SNR means equal physical noise, which is the honest comparison.
+- **Why TBS didn't shrink with a second DMRS:** NR's TBS formula caps usable REs at 156 per PRB. With 4 PRBs both configurations hit the cap, so the extra pilots increase the effective code rate instead of shrinking the block.
+- **Error floor:** with a single front-loaded DMRS, the estimate is effectively frozen at symbol 2. At 8–18 m/s the channel moves during the slot, so a few blocks fail even at high SNR. More pilots or prediction across slots would fix this; a better per-slot estimator can't.
+
+### Likely interview questions
+
+1. "Your v1 claimed a 6.8-point BLER gain. Is that real?" → It's real against LS, but LS is a weak baseline. Against LMMSE the gain is about 0.3 dB. Tell this story yourself, before you're asked.
+2. "Why does the CNN fail at 0 dB SNR in the DMRS study?" → That's about −3 dB Eb/N0, below its 0–16 dB training range. Learned models extrapolate poorly; LMMSE degrades gracefully.
+3. "When would you still prefer the CNN to LMMSE?" → When covariances are unknown or change quickly, or when latency matters (half the CPU time here). The caveat is that LMMSE filters can be precomputed in a product.
+4. "Why did the neural demapper help only at high speed?" → Its whole job is to correct a wrong noise model. At low speed LMMSE's error model is roughly right, so there's nothing to fix.

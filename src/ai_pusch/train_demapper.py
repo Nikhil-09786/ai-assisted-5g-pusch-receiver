@@ -27,6 +27,7 @@ def train(
     output: str | Path = "artifacts/neural_demapper.pt",
     seed: int = 2027,
     cnn_checkpoint: str | Path | None = None,
+    base: str = "ls",
 ) -> Path:
     """Train on LS estimates, or on CNN-refined ones if ``cnn_checkpoint``.
 
@@ -42,6 +43,8 @@ def train(
         refiner = ChannelRefiner().to(device).eval()
         refiner.load_state_dict(state["state_dict"])
         refiner.requires_grad_(False)
+        base = state.get("base_estimator", base)
+    base_estimator = link.base_estimator(base)
     model = NeuralDemapper(link.num_bits_per_symbol).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, steps)
@@ -62,7 +65,7 @@ def train(
             ),
         )
         with torch.no_grad():
-            h_ls, err_var = link.ls_estimator(y, no)
+            h_ls, err_var = base_estimator(y, no)
             if refiner is not None:
                 h_ls = refiner(h_ls, err_var)
             coded = link.coded_bits(bits)
@@ -99,7 +102,8 @@ def train(
             "learning_rate": learning_rate,
             "link_config": link.config.__dict__,
             "device_used_for_training": device,
-            "trained_behind": "cnn" if refiner is not None else "ls",
+            "trained_behind": ("cnn on " if refiner is not None else "") + base,
+            "base_estimator": base,
             "cnn_checkpoint": str(cnn_checkpoint) if cnn_checkpoint else None,
             "num_parameters": sum(p.numel() for p in model.parameters()),
         },
@@ -119,9 +123,11 @@ def main() -> None:
     parser.add_argument(
         "--cnn-checkpoint",
         default=None,
-        help="train behind the CNN-refined estimator instead of LS",
+        help="train behind this CNN (its base estimator is used under it)",
     )
+    parser.add_argument("--base", choices=["ls", "lmmse"], default="ls")
     args = parser.parse_args()
+    torch.set_num_threads(1)
     train(
         args.steps,
         args.batch_size,
@@ -129,6 +135,7 @@ def main() -> None:
         args.output,
         args.seed,
         args.cnn_checkpoint,
+        args.base,
     )
 
 

@@ -18,7 +18,9 @@ def train(
     learning_rate: float = 1e-3,
     output: str | Path = "artifacts/channel_refiner.pt",
     seed: int = 2026,
+    base: str = "ls",
 ) -> Path:
+    """Train the CNN to refine the ``base`` estimate ("ls" or "lmmse")."""
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
@@ -26,6 +28,7 @@ def train(
     device = "cuda:0" if torch.cuda.is_available() else "cpu"
     link = PUSCHLink(LinkConfig(), device=device)
     refiner = ChannelRefiner().to(device)
+    base_estimator = link.base_estimator(base)
     optimizer = torch.optim.Adam(refiner.parameters(), lr=learning_rate)
 
     refiner.train()
@@ -38,7 +41,8 @@ def train(
                 link.config.max_training_speed_mps,
             ),
         )
-        h_ls, err_var = link.ls_estimator(y, no)
+        with torch.no_grad():
+            h_ls, err_var = base_estimator(y, no)
         h_target = link.align_true_channel(h_true, h_ls)
         h_refined = refiner(h_ls, err_var)
         loss = channel_nmse(h_refined, h_target)
@@ -65,6 +69,7 @@ def train(
             "steps": steps,
             "batch_size": batch_size,
             "learning_rate": learning_rate,
+            "base_estimator": base,
             "link_config": link.config.__dict__,
             "device_used_for_training": device,
         },
@@ -81,13 +86,17 @@ def main() -> None:
     parser.add_argument("--learning-rate", type=float, default=1e-3)
     parser.add_argument("--output", default="artifacts/channel_refiner.pt")
     parser.add_argument("--seed", type=int, default=2026)
+    parser.add_argument("--base", choices=["ls", "lmmse"], default="ls",
+                        help="estimate the CNN refines")
     args = parser.parse_args()
+    torch.set_num_threads(1)
     train(
         steps=args.steps,
         batch_size=args.batch_size,
         learning_rate=args.learning_rate,
         output=args.output,
         seed=args.seed,
+        base=args.base,
     )
 
 
