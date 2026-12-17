@@ -4,13 +4,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import platform
 import statistics
+import sys
 import time
 from pathlib import Path
 
 import torch
+import sionna
 
-from .metrics import bit_and_block_errors, channel_nmse, plot_curves, write_csv
+from .metrics import (
+    bit_and_block_errors,
+    channel_nmse,
+    plot_curves,
+    wilson_interval,
+    write_csv,
+)
 from .network import ChannelRefiner
 from .system import LinkConfig, PUSCHLink
 
@@ -104,13 +114,14 @@ def evaluate(
                     link.config.max_test_speed_mps,
                 ),
             )
-            h_ls, err_var = link.ls_estimator(y, no)
-            h_target = link.align_true_channel(h_true, h_ls)
-            h_refined = refiner(h_ls, err_var)
-            nmse_sums["LS + LMMSE"] += float(channel_nmse(h_ls, h_target).item())
-            nmse_sums["CNN-refined LS + LMMSE"] += float(
-                channel_nmse(h_refined, h_target).item()
-            )
+            with torch.inference_mode():
+                h_ls, err_var = link.ls_estimator(y, no)
+                h_target = link.align_true_channel(h_true, h_ls)
+                h_refined = refiner(h_ls, err_var)
+                nmse_sums["LS + LMMSE"] += float(channel_nmse(h_ls, h_target).item())
+                nmse_sums["CNN-refined LS + LMMSE"] += float(
+                    channel_nmse(h_refined, h_target).item()
+                )
             nmse_count += 1
 
             with torch.inference_mode():
@@ -132,6 +143,9 @@ def evaluate(
             stats = counters[name]
             ber = stats["bit_errors"] / max(stats["num_bits"], 1)
             bler = stats["block_errors"] / max(total_blocks, 1)
+            bler_ci95_low, bler_ci95_high = wilson_interval(
+                stats["block_errors"], total_blocks
+            )
             nmse = nmse_sums[name] / nmse_count if name in nmse_sums else None
             rows.append(
                 {
@@ -139,6 +153,9 @@ def evaluate(
                     "ebno_db": float(ebno),
                     "ber": ber,
                     "bler": bler,
+                    "block_errors": stats["block_errors"],
+                    "bler_ci95_low": bler_ci95_low,
+                    "bler_ci95_high": bler_ci95_high,
                     "goodput_bits_per_slot_per_user": transport_block_size
                     * (1.0 - bler),
                     "nmse": nmse,
@@ -161,8 +178,17 @@ def evaluate(
     plot_curves(rows, output_path / "figures")
     metadata = {
         "checkpoint": str(checkpoint),
+        "source_revision": os.environ.get("GITHUB_SHA"),
+        "python_version": sys.version.split()[0],
+        "pytorch_version": torch.__version__,
+        "sionna_version": sionna.__version__,
+        "platform": platform.platform(),
         "seed": seed,
         "device": device,
+        "training_seed": checkpoint_data.get("seed"),
+        "training_steps": checkpoint_data.get("steps"),
+        "training_batch_size": checkpoint_data.get("batch_size"),
+        "training_device": checkpoint_data.get("device_used_for_training"),
         "ebno_values_db": list(ebno_values),
         "batches_per_point": batches,
         "batch_size": batch_size,
@@ -206,3 +232,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

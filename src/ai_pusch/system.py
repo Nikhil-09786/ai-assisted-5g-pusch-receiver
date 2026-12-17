@@ -18,6 +18,7 @@ from sionna.phy.nr import (
 )
 from sionna.phy.utils import ebnodb2no
 
+from .demapper import EqualizerDemapperDetector, NeuralDemapper
 from .network import ChannelRefiner, LearnedPUSCHEstimator
 
 
@@ -35,6 +36,9 @@ class LinkConfig:
     max_training_speed_mps: float = 8.0
     min_test_speed_mps: float = 8.0
     max_test_speed_mps: float = 18.0
+    # 0: one front-loaded DMRS symbol (default); 1: a second DMRS symbol later
+    # in the slot (better time tracking, fewer data REs).
+    dmrs_additional_position: int = 0
 
 
 class PUSCHLink:
@@ -54,6 +58,7 @@ class PUSCHLink:
         base.num_antenna_ports = 1
         base.num_layers = 1
         base.dmrs.num_cdm_groups_without_data = 1
+        base.dmrs.additional_position = self.config.dmrs_additional_position
         base.dmrs.dmrs_port_set = [0]
         self.pusch_configs = [base]
         for user_index in range(1, self.config.num_users):
@@ -105,6 +110,7 @@ class PUSCHLink:
             enable_shadow_fading=False,
             device=self.device,
         )
+        self._topology_batch_size: int | None = None
         self.channel = OFDMChannel(
             self.channel_model,
             self.transmitter.resource_grid,
@@ -133,6 +139,14 @@ class PUSCHLink:
         min_speed_mps: float,
         max_speed_mps: float,
     ) -> None:
+        if (
+            self._topology_batch_size is not None
+            and batch_size != self._topology_batch_size
+        ):
+            # Sionna freezes topology tensor shapes after the first call.
+            # Evaluation latency warm-up uses batch size 1 before the main batch.
+            self.channel_model.reset_topology()
+        self._topology_batch_size = batch_size
         topology = gen_single_sector_topology(
             batch_size=batch_size,
             num_ut=self.config.num_users,
@@ -189,6 +203,25 @@ class PUSCHLink:
             )
         return h_true
 
+    def lmmse_estimator(self):
+        """Conventional LMMSE estimator with covariances from training speeds."""
+        if getattr(self, "_lmmse", None) is None:
+            from .lmmse import load_or_estimate_covariances, make_lmmse_estimator
+
+            pos = self.pusch_configs[0].dmrs.additional_position
+            r_t, r_f = load_or_estimate_covariances(
+                self, f"artifacts/covariances_dmrs{pos}.pt"
+            )
+            self._lmmse = make_lmmse_estimator(self, r_t, r_f)
+        return self._lmmse
+
+    def base_estimator(self, name: str):
+        if name == "lmmse":
+            return self.lmmse_estimator()
+        if name == "ls":
+            return self.ls_estimator
+        raise ValueError(f"unknown base estimator {name!r}")
+
     def make_learned_receiver(self, refiner: ChannelRefiner) -> PUSCHReceiver:
         learned_estimator = LearnedPUSCHEstimator(self.ls_estimator, refiner)
         return PUSCHReceiver(
@@ -199,3 +232,45 @@ class PUSCHLink:
             device=self.device,
         )
 
+    @property
+    def num_bits_per_symbol(self) -> int:
+        return int(self.pusch_configs[0].tb.num_bits_per_symbol)
+
+    def make_detector(
+        self, demapper: str | NeuralDemapper = "maxlog"
+    ) -> EqualizerDemapperDetector:
+        return EqualizerDemapperDetector(
+            self.transmitter.resource_grid,
+            self.stream_management,
+            self.num_bits_per_symbol,
+            demapper=demapper,
+            device=self.device,
+        )
+
+    def make_receiver(
+        self,
+        refiner: ChannelRefiner | None = None,
+        demapper: str | NeuralDemapper = "maxlog",
+        perfect_csi: bool = False,
+        base: str = "ls",
+    ) -> PUSCHReceiver:
+        """Build a receiver: base estimator (LS or LMMSE), optional CNN
+        refinement on top of it, and a demapper."""
+        if perfect_csi:
+            estimator = "perfect"
+        elif refiner is not None:
+            estimator = LearnedPUSCHEstimator(self.base_estimator(base), refiner)
+        else:
+            estimator = self.base_estimator(base)
+        return PUSCHReceiver(
+            self.transmitter,
+            channel_estimator=estimator,
+            mimo_detector=self.make_detector(demapper),
+            stream_management=self.stream_management,
+            return_tb_crc_status=True,
+            device=self.device,
+        )
+
+    def coded_bits(self, bits: torch.Tensor) -> torch.Tensor:
+        """Scrambled LDPC codeword bits, aligned with layer-demapped LLRs."""
+        return self.transmitter._tb_encoder(bits)

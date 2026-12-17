@@ -1,0 +1,7 @@
+receiver,ebno_for_10pct_bler_db,total_block_errors,total_blocks
+LS est. (linear interp.),4.082115969185492,1192,5760
+LMMSE est.,1.6876721079403807,375,5760
+CNN on LS,1.647881526711687,368,5760
+CNN on LMMSE,1.3452547804414339,323,5760
+LMMSE + neural demapper,1.6190203169721953,367,5760
+Perfect CSI,nan,19,5760
